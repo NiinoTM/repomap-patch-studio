@@ -33,7 +33,7 @@ export function formatActiveFilesContext(
 interface FullContextPromptParams {
   repoMap: string;
   activeFilesText: string;
-  userRequest: string;
+  userRequest?: string;
 }
 
 export function buildFullContextPrompt({
@@ -149,15 +149,12 @@ ${repoMap || "No map generated."}
 
 ==================================================
 ACTIVE FILES CONTEXT:
-${activeFilesText}
-==================================================
-USER REQUEST:
-${userRequest}`;
+${activeFilesText}${userRequest?.trim() ? `\n==================================================\nUSER REQUEST:\n${userRequest}` : ""}`;
 }
 
 interface DiscoveryPromptParams {
   repoMap: string;
-  userRequest: string;
+  userRequest?: string;
 }
 
 // Strategy 2 (governance_system_requirements.md) applied to context
@@ -188,23 +185,22 @@ FILES NEEDED:
 
 ==================================================
 REPO MAP (Project Blueprint):
-${repoMap || "No map generated."}
-
-==================================================
-USER REQUEST:
-${userRequest}`;
+${repoMap || "No map generated."}${userRequest?.trim() ? `\n\n==================================================\nUSER REQUEST:\n${userRequest}` : ""}`;
 }
 
 interface FilesAndPromptParams {
   activeFilesText: string;
-  userRequest: string;
+  userRequest?: string;
 }
 
 export function buildFilesAndPromptOnly({
   activeFilesText,
   userRequest,
 }: FilesAndPromptParams): string {
-  return `==================================================\nACTIVE FILES CONTEXT:\n${activeFilesText}==================================================\nUSER REQUEST:\n${userRequest}`;
+  const requestSection = userRequest?.trim()
+    ? `==================================================\nUSER REQUEST:\n${userRequest}`
+    : "";
+  return `==================================================\nACTIVE FILES CONTEXT:\n${activeFilesText}${requestSection}`;
 }
 
 export {
