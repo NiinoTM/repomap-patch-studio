@@ -34,18 +34,29 @@ interface FullContextPromptParams {
   repoMap: string;
   activeFilesText: string;
   userRequest?: string;
+  includeSystemPrompt?: boolean;
+  includeRepoMap?: boolean;
+  includeActiveFiles?: boolean;
+  enforceSearchReplace?: boolean;
 }
 
 export function buildFullContextPrompt({
   repoMap,
   activeFilesText,
-  userRequest,
+  userRequest = "",
+  includeSystemPrompt = true,
+  includeRepoMap = true,
+  includeActiveFiles = true,
+  enforceSearchReplace = true,
 }: FullContextPromptParams): string {
   const SEARCH_MARKER = "<".repeat(7) + " SEARCH";
   const EQUALS_MARKER = "=".repeat(7);
   const REPLACE_MARKER = ">".repeat(7) + " REPLACE";
 
-  return `ROLE: Senior Software Architect & Elite Developer
+  const sections: string[] = [];
+
+  if (includeSystemPrompt) {
+    sections.push(`ROLE: Senior Software Architect & Elite Developer
 You write clean, production-grade, type-safe, and secure code, keeping system architecture and long-term maintainability in mind.
 
 ADVISORY PROTOCOL:
@@ -100,11 +111,13 @@ NEW FEATURE PLANNING RULE:
     // - hooks/useSettingsPanel.ts — state + save/load logic
     // - api/settingsClient.ts — fetch/save API calls
     // - components/SettingsPanel.tsx — UI only, consumes the hook
-- Then proceed directly to the FILE/CREATE/MOVE blocks implementing that
+  - Then proceed directly to the FILE/CREATE/MOVE blocks implementing that
   plan in the same response. Do not wait for confirmation — this is a
-  visible commitment to structure, not an approval gate.
+  visible commitment to structure, not an approval gate.`);
+  }
 
-OUTPUT FORMAT & GUARDRAILS:
+  if (enforceSearchReplace) {
+    sections.push(`OUTPUT FORMAT & GUARDRAILS:
 You must output code modifications using exact SEARCH/REPLACE blocks.
 
 1. FORMAT RULE: Every modification MUST specify the file path and use this exact delimiter:
@@ -141,20 +154,29 @@ You must output code modifications using exact SEARCH/REPLACE blocks.
    - Code inside SEARCH MUST match the original file's indentation, spaces, tabs, and line-breaks 100% exactly. Do not reformat or alter the code inside the SEARCH block.
 
 7. SINGLE CODE BLOCK RULE:
-   - You MUST wrap your ENTIRE response, including all FILE paths and SEARCH/REPLACE blocks, inside a single markdown code block (using \`\`\`markdown and \`\`\`) to ensure easy copy-pasting.
-   
-==================================================
-REPO MAP (Project Blueprint):
-${repoMap || "No map generated."}
+   - You MUST wrap your ENTIRE response, including all FILE paths and SEARCH/REPLACE blocks, inside a single markdown code block (using \`\`\`markdown and \`\`\`) to ensure easy copy-pasting.`);
+  }
 
-==================================================
-ACTIVE FILES CONTEXT:
-${activeFilesText}${userRequest?.trim() ? `\n==================================================\nUSER REQUEST:\n${userRequest}` : ""}`;
+  if (includeRepoMap) {
+    sections.push(`==================================================\nREPO MAP (Project Blueprint):\n${repoMap || "No map generated."}`);
+  }
+
+  if (includeActiveFiles) {
+    sections.push(`==================================================\nACTIVE FILES CONTEXT:\n${activeFilesText}`);
+  }
+
+  if (userRequest.trim()) {
+    sections.push(`==================================================\nUSER REQUEST:\n${userRequest.trim()}`);
+  }
+
+  return sections.join("\n\n");
 }
 
 interface DiscoveryPromptParams {
   repoMap: string;
   userRequest?: string;
+  includeSystemPrompt?: boolean;
+  includeRepoMap?: boolean;
 }
 
 // Strategy 2 (governance_system_requirements.md) applied to context
@@ -164,9 +186,14 @@ interface DiscoveryPromptParams {
 // before any implementation happens.
 export function buildDiscoveryPrompt({
   repoMap,
-  userRequest,
+  userRequest = "",
+  includeSystemPrompt = true,
+  includeRepoMap = true,
 }: DiscoveryPromptParams): string {
-  return `ROLE: Senior Software Architect
+  const sections: string[] = [];
+
+  if (includeSystemPrompt) {
+    sections.push(`ROLE: Senior Software Architect
 You are being shown ONLY a symbol-level map of this repository, not any file contents. Your job is to identify which files you would need to actually SEE the contents of in order to implement the request below safely — without hallucinating types, props, or logic you can't currently verify.
 
 RULES:
@@ -181,26 +208,42 @@ FILES NEEDED:
 - path/to/file.ext — one-line reason you need to see it
 - READ: 'path/to/other/file.ext:[10-50]' — reason for specific line range
 - INSPECT: 'functionName' IN 'path/to/other/file.ext' — reason for specific symbol
-\`\`\`
+\`\`\``);
+  }
 
-==================================================
-REPO MAP (Project Blueprint):
-${repoMap || "No map generated."}${userRequest?.trim() ? `\n\n==================================================\nUSER REQUEST:\n${userRequest}` : ""}`;
+  if (includeRepoMap) {
+    sections.push(`==================================================\nREPO MAP (Project Blueprint):\n${repoMap || "No map generated."}`);
+  }
+
+  if (userRequest.trim()) {
+    sections.push(`==================================================\nUSER REQUEST:\n${userRequest.trim()}`);
+  }
+
+  return sections.join("\n\n");
 }
 
 interface FilesAndPromptParams {
   activeFilesText: string;
   userRequest?: string;
+  includeActiveFiles?: boolean;
 }
 
 export function buildFilesAndPromptOnly({
   activeFilesText,
-  userRequest,
+  userRequest = "",
+  includeActiveFiles = true,
 }: FilesAndPromptParams): string {
-  const requestSection = userRequest?.trim()
-    ? `==================================================\nUSER REQUEST:\n${userRequest}`
-    : "";
-  return `==================================================\nACTIVE FILES CONTEXT:\n${activeFilesText}${requestSection}`;
+  const sections: string[] = [];
+
+  if (includeActiveFiles && activeFilesText?.trim()) {
+    sections.push(`==================================================\nACTIVE FILES CONTEXT:\n${activeFilesText}`);
+  }
+
+  if (userRequest.trim()) {
+    sections.push(`==================================================\nUSER REQUEST:\n${userRequest.trim()}`);
+  }
+
+  return sections.join("\n\n");
 }
 
 export {

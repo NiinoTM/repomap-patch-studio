@@ -6,8 +6,7 @@ import { FileTree } from "./prompt/FileTree";
 import { RepoMapHeader } from "./prompt/RepoMapPreviewModal";
 import { PromptActionButtons } from "./prompt/PromptActionButtons";
 import { PromptOptions } from "./prompt/PromptOptions";
-import { AtomicStepTracker } from "./prompt/AtomicStepTracker";
-import { BlueprintSuspendedBanner } from "./prompt/BlueprintSuspendedBanner";
+import { PromptStepperBanner } from "./prompt/PromptStepperBanner";
 import { ActiveTicketBanner } from "./prompt/ActiveTicketBanner";
 import { PromptPanelModals } from "./prompt/PromptPanelModals";
 import { useMentionPopup } from "../hooks/useMentionPopup";
@@ -132,6 +131,11 @@ function PromptPanelContent({
     onTokenStatsChange,
   });
 
+  const [includeSystemPrompt, setIncludeSystemPrompt] = useState(true);
+  const [includeRepoMap, setIncludeRepoMap] = useState(true);
+  const [includeActiveFiles, setIncludeActiveFiles] = useState(true);
+  const [enforceSearchReplace, setEnforceSearchReplace] = useState(true);
+
   const {
     isCopying,
     isCopyingFiles,
@@ -139,7 +143,17 @@ function PromptPanelContent({
     copyFullContext,
     copyFilesAndPrompt,
     copyUnitTestPrompt,
-  } = useCopyPrompt({ selectedFiles, repoMap, request, discoveryMode, onCopy });
+  } = useCopyPrompt({
+    selectedFiles,
+    repoMap,
+    request,
+    discoveryMode,
+    includeSystemPrompt,
+    includeRepoMap,
+    includeActiveFiles,
+    enforceSearchReplace,
+    onCopy,
+  });
 
   const blueprintWorkflow = useBlueprintWorkflow();
   const socraticGate = useSocraticGate();
@@ -209,54 +223,15 @@ function PromptPanelContent({
         onOpenModal={() => setIsMapModalOpen(true)}
       />
 
-      {atomicStepper.steps.length > 0 && (
-        <div className="space-y-1.5">
-          {!atomicStepper.isDismissed && (
-            <div className="flex items-center justify-between px-1">
-              <span className="text-[10px] uppercase font-bold text-zinc-400 tracking-wider">
-                Mode: {atomicStepper.isBatchMode ? "Phase Batch" : "Single File"}
-              </span>
-              <button
-                onClick={atomicStepper.toggleBatchMode}
-                className="text-[10px] text-cyan-400 hover:text-cyan-300 font-medium cursor-pointer underline underline-offset-2"
-                title="Toggle between single-file atomic steps and cohesive phase batch steps"
-              >
-                Switch to {atomicStepper.isBatchMode ? "Single File" : "Phase Batch"}
-              </button>
-            </div>
-          )}
-          {atomicStepper.isDismissed ? (
-            <BlueprintSuspendedBanner
-              currentStepIndex={atomicStepper.isBatchMode ? atomicStepper.currentBatchIndex : atomicStepper.currentStepIndex}
-              totalSteps={atomicStepper.isBatchMode ? atomicStepper.totalBatches : atomicStepper.totalSteps}
-              progressPercent={atomicStepper.progressPercent}
-              isBatchMode={atomicStepper.isBatchMode}
-              onResume={handleResumeStepExecution}
-              onDiscard={() => handleExitStepExecution(true)}
-            />
-          ) : (
-            <AtomicStepTracker
-              currentStep={atomicStepper.currentStep}
-              currentStepIndex={atomicStepper.isBatchMode ? atomicStepper.currentBatchIndex : atomicStepper.currentStepIndex}
-              totalSteps={atomicStepper.isBatchMode ? atomicStepper.totalBatches : atomicStepper.totalSteps}
-              progressPercent={atomicStepper.progressPercent}
-              isLastStep={atomicStepper.isLastStep}
-              isFinished={atomicStepper.isFinished}
-              hasErrorsOrUnapplied={missingDependencies.length > 0}
-              currentPhase={atomicStepper.currentPhase}
-              currentPhaseIndex={atomicStepper.currentPhaseIndex}
-              totalPhases={atomicStepper.totalPhases}
-              onCopyStepPrompt={handleCopyStepPrompt}
-              onNextStep={() => atomicStepper.nextStep()}
-              onPrevStep={atomicStepper.prevStep}
-              onAddAdHocStep={atomicStepper.addAdHocStep}
-              onFinishAndGenerateTests={() => handleFinishAndGenerateTests(true)}
-              onDismiss={handleDismissStepExecution}
-              onExitExecution={handleExitStepExecution}
-            />
-          )}
-        </div>
-      )}
+      <PromptStepperBanner
+        atomicStepper={atomicStepper}
+        hasErrorsOrUnapplied={missingDependencies.length > 0}
+        onCopyStepPrompt={handleCopyStepPrompt}
+        onFinishAndGenerateTests={() => handleFinishAndGenerateTests(true)}
+        onDismiss={handleDismissStepExecution}
+        onExitExecution={handleExitStepExecution}
+        onResume={handleResumeStepExecution}
+      />
 
       <div className="space-y-2 relative">
         <div className="flex items-center justify-between">
@@ -313,6 +288,14 @@ function PromptPanelContent({
       />
 
       <PromptOptions
+        includeSystemPrompt={includeSystemPrompt}
+        onIncludeSystemPromptChange={setIncludeSystemPrompt}
+        includeRepoMap={includeRepoMap}
+        onIncludeRepoMapChange={setIncludeRepoMap}
+        includeActiveFiles={includeActiveFiles}
+        onIncludeActiveFilesChange={setIncludeActiveFiles}
+        enforceSearchReplace={enforceSearchReplace}
+        onEnforceSearchReplaceChange={setEnforceSearchReplace}
         discoveryMode={discoveryMode}
         onDiscoveryModeChange={onDiscoveryModeChange}
       />

@@ -12,6 +12,10 @@ interface UseCopyPromptParams {
   repoMap: string;
   request: string;
   discoveryMode: boolean;
+  includeSystemPrompt?: boolean;
+  includeRepoMap?: boolean;
+  includeActiveFiles?: boolean;
+  enforceSearchReplace?: boolean;
   onCopy: (promptText: string) => void | Promise<void>;
 }
 
@@ -25,6 +29,10 @@ export function useCopyPrompt({
   repoMap,
   request,
   discoveryMode,
+  includeSystemPrompt = true,
+  includeRepoMap = true,
+  includeActiveFiles = true,
+  enforceSearchReplace = true,
   onCopy,
 }: UseCopyPromptParams) {
   const [isCopying, setIsCopying] = useState(false);
@@ -42,15 +50,23 @@ export function useCopyPrompt({
         const discoveryPrompt = buildDiscoveryPrompt({
           repoMap,
           userRequest: request,
+          includeSystemPrompt,
+          includeRepoMap,
         });
         await onCopy(discoveryPrompt);
         return;
       }
-      const activeFilesText = await fetchActiveFilesText();
+      const activeFilesText = includeActiveFiles
+        ? await fetchActiveFilesText()
+        : "";
       const finalPrompt = buildFullContextPrompt({
         repoMap,
         activeFilesText,
         userRequest: request,
+        includeSystemPrompt,
+        includeRepoMap,
+        includeActiveFiles,
+        enforceSearchReplace,
       });
       await onCopy(finalPrompt);
     } finally {
@@ -61,10 +77,13 @@ export function useCopyPrompt({
   const copyFilesAndPrompt = async () => {
     setIsCopyingFiles(true);
     try {
-      const activeFilesText = await fetchActiveFilesText();
+      const activeFilesText = includeActiveFiles
+        ? await fetchActiveFilesText()
+        : "";
       const finalPrompt = buildFilesAndPromptOnly({
         activeFilesText,
         userRequest: request,
+        includeActiveFiles,
       });
       await onCopy(finalPrompt);
     } finally {
@@ -75,7 +94,9 @@ export function useCopyPrompt({
   const copyUnitTestPrompt = async () => {
     setIsCopyingTests(true);
     try {
-      const activeFilesText = await fetchActiveFilesText();
+      const activeFilesText = includeActiveFiles
+        ? await fetchActiveFilesText()
+        : "";
       const finalPrompt = buildUnitTestPrompt({
         activeFilesText,
         userRequest: request,
