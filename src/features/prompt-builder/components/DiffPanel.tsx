@@ -199,7 +199,9 @@ export function DiffPanel({
         (block.moveTo && err.includes(block.moveTo)),
     );
 
-  const matchCount = activeBlocks.filter((b) => b.status === "match").length;
+  const isMatchedStatus = (status: DiffBlock["status"]) =>
+    status === "match" || status === "chained";
+  const matchCount = activeBlocks.filter((b) => isMatchedStatus(b.status)).length;
   const noMatchCount = activeBlocks.filter(
     (b) => b.status === "no-match",
   ).length;
@@ -216,7 +218,7 @@ export function DiffPanel({
       case "active":
         return !isIgnored;
       case "matched":
-        return !isIgnored && block.status === "match";
+        return !isIgnored && isMatchedStatus(block.status);
       case "not-matched":
         return !isIgnored && block.status === "no-match";
       case "errors":

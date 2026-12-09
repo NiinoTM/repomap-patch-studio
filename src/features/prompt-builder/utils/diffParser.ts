@@ -8,10 +8,20 @@ interface IdleParseResult {
 }
 
 function parseIdleLine(trimmed: string, currentFile: string): IdleParseResult {
-  const fileMatch = trimmed.match(
-    /^(?:FILE|OVERWRITE FILE|File|Path|###|\*\*)\s*:?\s*(?:[`"']([^`"'\n]+)[`"']|([^\s`"':*]+))(?:\s*(?:—|--|-|:)\s*.*)?$/i,
+  const explicitMatch = trimmed.match(
+    /^(?:FILE|OVERWRITE FILE|File|Path)\s*:?\s*(?:[`"']([^`"'\n]+)[`"']|([^\s`"':*]+))(?:\s*(?:—|--|-|:)\s*.*)?$/i,
   );
-  const rawFile = fileMatch ? (fileMatch[1] || fileMatch[2] || "").trim().replace(/\*\*$/, "") : "";
+  const mdMatch = !explicitMatch
+    ? trimmed.match(
+        /^(?:###|\*\*)\s*:?\s*(?:[`"']([^`"'\n]+)[`"']|([^\s`"':*]+))(?:\s*(?:—|--|-|:)\s*.*)?$/i,
+      )
+    : null;
+  const mdCandidate = mdMatch ? (mdMatch[1] || mdMatch[2] || "").trim().replace(/\*\*$/, "") : "";
+  const rawFile = explicitMatch
+    ? (explicitMatch[1] || explicitMatch[2] || "").trim().replace(/\*\*$/, "")
+    : /[./\\]/.test(mdCandidate)
+      ? mdCandidate
+      : "";
   const nextFile = rawFile || currentFile;
 
   const moveMatch = trimmed.match(
@@ -129,6 +139,15 @@ export function parseDiffBlocks(rawText: string): DiffBlock[] {
       if (trimmed === "=======") {
         state = "REPLACE";
       } else {
+        const headerCandidate = parseIdleLine(trimmed, "Active File");
+        const nextNonEmpty = lines.slice(i + 1).find((l) => l.trim().length > 0)?.trim();
+        if (headerCandidate.nextFile !== "Active File" && nextNonEmpty === "<<<<<<< SEARCH") {
+          currentFile = headerCandidate.nextFile;
+          state = "IDLE";
+          currentSearch = [];
+          currentReplace = [];
+          continue;
+        }
         currentSearch.push(line);
       }
     } else if (state === "REPLACE") {

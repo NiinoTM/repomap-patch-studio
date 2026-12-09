@@ -100,7 +100,8 @@ function resolveTargetFile(
   if (
     block.file &&
     block.file !== "Active File" &&
-    (contents[block.file] || simulatedContents[block.file])
+    (Object.prototype.hasOwnProperty.call(contents, block.file) ||
+      Object.prototype.hasOwnProperty.call(simulatedContents, block.file))
   ) {
     return { targetFile: block.file, isCodeMatched: false };
   }
@@ -143,9 +144,18 @@ function evaluateSequentialMatch(
   isCodeMatched: boolean,
 ): DiffBlock {
   if (!targetFile || currentSimulated === undefined) {
-    return { ...block, status: "no-match", matchedFile: undefined, isCodeMatched: false };
+    const missingMsg =
+      targetFile && targetFile !== "Active File"
+        ? `File not found in active repository: ${targetFile}`
+        : 'Missing or malformed FILE: header ("Active File").';
+    return {
+      ...block,
+      status: "no-match",
+      matchedFile: undefined,
+      isCodeMatched: false,
+      errors: [...(block.errors || []), missingMsg],
+    };
   }
-
   if (matchesFileContent(block.search, currentSimulated)) {
     if (!block.ignored) {
       const applied = applyBlockToContent(currentSimulated, {

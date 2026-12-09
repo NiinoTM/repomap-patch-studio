@@ -133,10 +133,15 @@ export function applyFuzzyIndentationMatch(
   normSearch: string,
   normReplace: string,
 ): string | null {
-  const searchLines = normSearch
-    .split("\n")
-    .map((l) => l.trim())
-    .filter(Boolean);
+  const rawSearchLines = normSearch.split("\n");
+  while (rawSearchLines.length > 0 && !rawSearchLines[0].trim()) {
+    rawSearchLines.shift();
+  }
+  while (rawSearchLines.length > 0 && !rawSearchLines[rawSearchLines.length - 1].trim()) {
+    rawSearchLines.pop();
+  }
+  const searchLines = rawSearchLines.map((l) => l.trim());
+  if (searchLines.length === 0) return null;
   const contentLines = normContent.split("\n");
 
   let matchIndex = -1;
@@ -155,10 +160,19 @@ export function applyFuzzyIndentationMatch(
   }
 
   if (matchIndex !== -1) {
-    const indentMatch = contentLines[matchIndex].match(/^[ \t]*/);
-    const indent = indentMatch ? indentMatch[0] : "";
+    const contentIndent = (contentLines[matchIndex].match(/^[ \t]*/) || [""])[0];
+    const searchIndent = (rawSearchLines[0].match(/^[ \t]*/) || [""])[0];
     const replaceLines = normReplace.split("\n").map((line) => {
-      return line.trim() ? indent + line.replace(/^[ \t]*/, "") : "";
+      if (!line.trim()) return "";
+      if (contentIndent === searchIndent) return line;
+      if (searchIndent && line.startsWith(searchIndent)) {
+        return contentIndent + line.slice(searchIndent.length);
+      }
+      const lineIndent = (line.match(/^[ \t]*/) || [""])[0];
+      if (lineIndent.length >= searchIndent.length) {
+        return contentIndent + lineIndent.slice(searchIndent.length) + line.trimStart();
+      }
+      return line;
     });
 
     contentLines.splice(matchIndex, searchLines.length, ...replaceLines);
@@ -224,14 +238,13 @@ export function applyBlockToContent(
   content: string,
   block: DiffBlockInput,
 ): ApplyBlockResult {
-  if (!block.search || !block.search.trim() || block.file === "Active File") {
+  if (!block.search || !block.search.trim()) {
     return {
       success: true,
       newContent: block.replace,
       matchStrategy: "full-overwrite",
     };
   }
-
   const isCrlf = content.includes("\r\n");
   const matched = tryMatchStrategies(
     normalizeText(content),

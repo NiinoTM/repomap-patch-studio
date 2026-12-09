@@ -40,7 +40,12 @@ export async function resolveEditWrites(
   // being matched independently against stale on-disk content.
   const blocksByFile = new Map<string, DiffBlockInput[]>();
   for (const block of editBlocks) {
-    if (!block.file || block.file === "Active File") continue;
+    if (!block.file || block.file === "Active File") {
+      validationErrors.push(
+        'Invalid patch block: target file resolved to "Active File" (missing or malformed FILE: header).',
+      );
+      continue;
+    }
     const existing = blocksByFile.get(block.file);
     if (existing) {
       existing.push(block);

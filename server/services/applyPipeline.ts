@@ -139,7 +139,19 @@ async function executeApplyWrites(
 }
 
 function isNonBreakingError(err: string): boolean {
-  return err.length >= 0;
+  const lower = err.toLowerCase();
+  if (
+    lower.includes("failed") ||
+    lower.includes("collision") ||
+    lower.includes("leaked patch marker") ||
+    lower.includes("syntaxerror") ||
+    lower.includes("rejected") ||
+    lower.includes("invalid ") ||
+    /\berror\b/.test(lower)
+  ) {
+    return false;
+  }
+  return lower.includes("warning");
 }
 
 function checkHardErrors(errors: string[]): boolean {
@@ -250,7 +262,12 @@ export async function runApplyPipeline(
     );
     logPipelineDetails(targetRepoPath, blocks, pendingWrites, validationErrors);
 
-    if (!force && checkHardErrors(validationErrors)) {
+    if (checkHardErrors(validationErrors)) {
+      handleValidationFailure(emit, validationErrors, blocks);
+      return;
+    }
+
+    if (!force && validationErrors.length > 0) {
       handleValidationFailure(emit, validationErrors, blocks);
       return;
     }
