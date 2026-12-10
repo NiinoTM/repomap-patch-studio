@@ -34,7 +34,7 @@ function formatErrorDetails(
     data.details &&
     Array.isArray(data.details) &&
     data.details.length > 0 &&
-    data.details.every((d) => d.toLowerCase().includes("warning"));
+    data.details.every((d) => isWarningMessage(d));
 
   const label = isOnlyWarnings
     ? "⚠️ Validation Warnings (0 files modified on disk):"
@@ -121,28 +121,41 @@ export function useApplyChanges({
   useEffect(() => {
     if (!autoValidate) return;
 
+    let cancelled = false;
     const rawBlocks = JSON.parse(blocksJson) as DiffBlock[];
+    setValidationErrors([]);
+    setAutoHealPrompt(null);
+
     if (rawBlocks.length === 0) {
-      setValidationErrors([]);
+      setIsValidating(false);
       return;
     }
 
     const timer = setTimeout(() => {
       performAutoValidation(
         rawBlocks,
-        setIsValidating,
-        setValidationErrors,
-        setAutoHealPrompt,
+        (v) => {
+          if (!cancelled) setIsValidating(v);
+        },
+        (errs) => {
+          if (!cancelled) setValidationErrors(errs);
+        },
+        (prompt) => {
+          if (!cancelled) setAutoHealPrompt(prompt);
+        },
       );
     }, 300);
 
-    return () => clearTimeout(timer);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
   }, [blocksJson, autoValidate]);
 
   const applyChanges = async (
     shouldCommit: boolean,
     commitMessage: string,
-    options?: { force?: boolean },
+    options?: { force?: boolean; skipLint?: boolean },
   ) => {
     if (diffBlocks.length === 0 && !shouldCommit) {
       alert("No diff blocks detected to apply!");
@@ -160,6 +173,7 @@ export function useApplyChanges({
           skipCommit: !shouldCommit,
           commit: shouldCommit,
           force: options?.force,
+          skipLint: options?.skipLint,
         },
         handleProgress,
       );

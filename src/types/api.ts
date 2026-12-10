@@ -75,6 +75,7 @@ export interface ApplyPayload {
   commit?: boolean;
   dryRun?: boolean;
   force?: boolean;
+  skipLint?: boolean;
 }
 
 export interface ApplyResponse {

@@ -59,7 +59,6 @@ export function Footer({
     validationErrors,
     stages,
     applyChanges,
-    validateDryRun,
   } = useApplyChanges({ diffBlocks, onApplySuccess });
 
   useEffect(() => {
@@ -85,60 +84,46 @@ export function Footer({
   const canCommit = hasChanges || !isClean;
 
   const handleApplyButtonClick = async () => {
-    const hardErrors = validationErrors.filter((e) => !isWarningMessage(e));
-    if (hardErrors.length > 0) {
-      alert("❌ Cannot apply changes: Breaking errors detected. Please resolve them first.");
-      return;
+    if (!isValidating) {
+      const hardErrors = validationErrors.filter((e) => !isWarningMessage(e));
+      if (hardErrors.length > 0) {
+        alert(
+          "❌ Cannot apply changes: Breaking errors detected.\n\n" +
+            hardErrors.map((e) => `• ${e}`).join("\n"),
+        );
+        return;
+      }
+
+      const activeWarnings = validationErrors.filter(isWarningMessage);
+      if (activeWarnings.length > 0) {
+        setPendingWarnings(activeWarnings);
+        setPendingAction("apply");
+        setWarningDialogOpen(true);
+        return;
+      }
     }
 
-    const activeWarnings = validationErrors.filter(isWarningMessage);
-    if (activeWarnings.length > 0) {
-      setPendingWarnings(activeWarnings);
-      setPendingAction("apply");
-      setWarningDialogOpen(true);
-      return;
-    }
-
-    const res = await validateDryRun();
-    if (!res.ok) {
-      return;
-    }
-
-    if (res.warnings.length > 0) {
-      setPendingWarnings(res.warnings);
-      setPendingAction("apply");
-      setWarningDialogOpen(true);
-      return;
-    }
-
-    await applyChanges(false, commitMessage);
+    await applyChanges(false, commitMessage, { force: true, skipLint: true });
   };
 
   const handleCommitButtonClick = async () => {
-    const hardErrors = validationErrors.filter((e) => !isWarningMessage(e));
-    if (hardErrors.length > 0) {
-      alert("❌ Cannot commit: Breaking errors detected. Please resolve them first.");
-      return;
-    }
+    if (!isValidating && hasChanges) {
+      const hardErrors = validationErrors.filter((e) => !isWarningMessage(e));
+      if (hardErrors.length > 0) {
+        alert(
+          "❌ Cannot commit: Breaking errors detected.\n\n" +
+            hardErrors.map((e) => `• ${e}`).join("\n"),
+        );
+        return;
+      }
 
-    const activeWarnings = validationErrors.filter(isWarningMessage);
-    if (activeWarnings.length > 0) {
-      setPendingWarnings(activeWarnings);
-      setPendingAction("commit");
-      setWarningDialogOpen(true);
-      return;
-    }
-
-    const res = await validateDryRun();
-    if (!res.ok) {
-      return;
-    }
-
-    if (res.warnings.length > 0) {
-      setPendingWarnings(res.warnings);
-      setPendingAction("commit");
-      setWarningDialogOpen(true);
-      return;
+      const activeWarnings = validationErrors.filter(isWarningMessage);
+      if (activeWarnings.length > 0) {
+        setPendingWarnings(activeWarnings);
+        setPendingAction("commit");
+        setWarningDialogOpen(true);
+        return;
+      }
     }
 
     commitDialogRef.current?.showModal();
@@ -150,7 +135,7 @@ export function Footer({
     setPendingAction(null);
 
     if (action === "apply") {
-      await applyChanges(false, commitMessage, { force: true });
+      await applyChanges(false, commitMessage, { force: true, skipLint: true });
     } else if (action === "commit") {
       commitDialogRef.current?.showModal();
     }
@@ -164,7 +149,7 @@ export function Footer({
   const handleConfirmCommit = async (message: string) => {
     commitDialogRef.current?.close();
     setCommitMessage(message);
-    await applyChanges(true, message, { force: true });
+    await applyChanges(true, message, { force: true, skipLint: true });
   };
 
   return (
@@ -263,7 +248,7 @@ export function Footer({
 
           <button
             onClick={handleApplyButtonClick}
-            disabled={!hasChanges || isApplying || isValidating}
+            disabled={!hasChanges || isApplying}
             className="bg-blue-600 hover:bg-blue-500 text-white px-6 h-12 rounded-lg font-bold shadow-lg shadow-blue-500/10 flex items-center space-x-2 active:scale-95 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <span>{isApplying ? "Applying..." : "Apply Changes"}</span>
@@ -272,17 +257,15 @@ export function Footer({
 
           <button
             onClick={handleCommitButtonClick}
-            disabled={!canCommit || isApplying || isValidating}
+            disabled={!canCommit || isApplying}
             className="bg-emerald-600 hover:bg-emerald-500 text-white px-6 h-12 rounded-lg font-bold shadow-lg shadow-emerald-500/10 flex items-center space-x-2 active:scale-95 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <span>
-              {isValidating
-                ? "Validating..."
-                : isApplying
-                  ? "Committing..."
-                  : hasChanges
-                    ? "Apply Changes & Commit"
-                    : "Commit"}
+              {isApplying
+                ? "Committing..."
+                : hasChanges
+                  ? "Apply Changes & Commit"
+                  : "Commit"}
             </span>
             <GitCommit className="w-4 h-4" />
           </button>

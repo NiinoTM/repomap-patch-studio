@@ -15,6 +15,7 @@ const applyRequestBodySchema = z.object({
   commit: z.boolean().optional(),
   dryRun: z.boolean().optional(),
   force: z.boolean().optional(),
+  skipLint: z.boolean().optional(),
 });
 
 type ApplyRequestBody = z.infer<typeof applyRequestBodySchema>;
@@ -34,10 +35,12 @@ patchRouter.post("/apply", async (req: Request, res: Response) => {
     commit,
     dryRun,
     force,
+    skipLint,
   }: ApplyRequestBody = parseResult.data;
   const shouldCommit = resolveShouldCommit(commit, skipCommit);
   const isDryRun = dryRun === true;
   const isForce = force === true;
+  const isSkipLint = skipLint === true;
   const targetRepoPath = repoState.getRepoPath();
 
   if (
@@ -64,7 +67,7 @@ patchRouter.post("/apply", async (req: Request, res: Response) => {
   await runApplyPipeline(
     targetRepoPath,
     blocks as DiffBlockInput[],
-    { isDryRun, shouldCommit, commitMessage, force: isForce },
+    { isDryRun, shouldCommit, commitMessage, force: isForce, skipLint: isSkipLint },
     stageRunner,
   );
 

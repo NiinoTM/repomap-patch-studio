@@ -28,9 +28,14 @@ export interface ApplyEditsResult {
   validationErrors: string[];
 }
 
+export interface ResolveEditWritesOptions {
+  skipLint?: boolean;
+}
+
 export async function resolveEditWrites(
   targetRepoPath: string,
   editBlocks: DiffBlockInput[],
+  options?: ResolveEditWritesOptions,
 ): Promise<ApplyEditsResult> {
   const pendingWrites = new Map<string, string>();
   const validationErrors: string[] = [];
@@ -67,6 +72,7 @@ export async function resolveEditWrites(
       targetRepoPath,
       file,
       blocks,
+      options,
     );
     if (errors.length > 0) {
       validationErrors.push(...errors);

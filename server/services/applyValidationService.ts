@@ -11,6 +11,10 @@ export interface FileValidationOutcome {
   errors: string[];
 }
 
+export interface ValidateFileOptions {
+  skipLint?: boolean;
+}
+
 // Real leaked markers are their own line, at the start of the line, exactly
 // as the diff format requires (see diffParser.ts). A file that legitimately
 // implements/documents the patch format — this one included — will contain
@@ -238,6 +242,7 @@ export async function validateAndBuildFileContent(
   targetRepoPath: string,
   file: string,
   blocks: DiffBlockInput[],
+  options?: ValidateFileOptions,
 ): Promise<FileValidationOutcome> {
   const fullPath = resolvePath(targetRepoPath, file);
   const initialContent = fileExists(fullPath) ? readTextFile(fullPath) : "";
@@ -268,6 +273,10 @@ export async function validateAndBuildFileContent(
 
   if (syntaxError) {
     return { errors: [syntaxError] };
+  }
+
+  if (options?.skipLint) {
+    return { content: finalContent, errors: [] };
   }
 
   const lintFindings = await validateLint(targetRepoPath, finalContent, file);

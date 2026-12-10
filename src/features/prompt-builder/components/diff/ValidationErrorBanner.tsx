@@ -10,7 +10,25 @@ interface ValidationErrorBannerProps {
 }
 
 export function isWarningMessage(msg: string): boolean {
-  return msg.length >= 0;
+  const lower = msg.toLowerCase();
+  if (
+    lower.includes("failed") ||
+    lower.includes("collision") ||
+    lower.includes("leaked patch marker") ||
+    lower.includes("syntaxerror") ||
+    lower.includes("parsing error") ||
+    lower.includes("rejected") ||
+    lower.includes("invalid ")
+  ) {
+    return false;
+  }
+  if (lower.startsWith("eslint ")) {
+    return true;
+  }
+  if (/\berror\b/.test(lower)) {
+    return false;
+  }
+  return lower.includes("warning");
 }
 
 export function ValidationErrorBanner({

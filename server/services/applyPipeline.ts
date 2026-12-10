@@ -26,6 +26,7 @@ export interface ApplyPipelineOptions {
   shouldCommit: boolean;
   commitMessage?: string;
   force?: boolean;
+  skipLint?: boolean;
 }
 
 async function validatePipeline(
@@ -34,11 +35,15 @@ async function validatePipeline(
   moveBlocks: DiffBlockInput[],
   deleteBlocks: DiffBlockInput[],
   runStage: StageRunner["runStage"],
+  options?: { skipLint?: boolean },
 ) {
+  const stageLabel = options?.skipLint
+    ? "Validating syntax & applying blocks"
+    : "Validating & linting changed files";
   const { pendingWrites, validationErrors: editErrors } = await runStage(
     "validate",
-    "Validating & linting changed files",
-    () => resolveEditWrites(targetRepoPath, editBlocks),
+    stageLabel,
+    () => resolveEditWrites(targetRepoPath, editBlocks, options),
   );
   const moveErrors = await runStage(
     "validate-moves",
@@ -145,10 +150,16 @@ function isNonBreakingError(err: string): boolean {
     lower.includes("collision") ||
     lower.includes("leaked patch marker") ||
     lower.includes("syntaxerror") ||
+    lower.includes("parsing error") ||
     lower.includes("rejected") ||
-    lower.includes("invalid ") ||
-    /\berror\b/.test(lower)
+    lower.includes("invalid ")
   ) {
+    return false;
+  }
+  if (lower.startsWith("eslint ")) {
+    return true;
+  }
+  if (/\berror\b/.test(lower)) {
     return false;
   }
   return lower.includes("warning");
@@ -244,9 +255,10 @@ export async function runApplyPipeline(
   options: ApplyPipelineOptions,
   runner: StageRunner,
 ): Promise<void> {
-  const { isDryRun, shouldCommit, commitMessage, force } = options;
+  const { isDryRun, shouldCommit, commitMessage, force, skipLint } = options;
   const { emit, runStage } = runner;
   const { moveBlocks, deleteBlocks, editBlocks } = partitionBlocks(blocks);
+  const shouldSkipLint = Boolean(skipLint || (force && !isDryRun));
 
   clearLinterCache();
 
@@ -259,6 +271,7 @@ export async function runApplyPipeline(
       moveBlocks,
       deleteBlocks,
       runStage,
+      { skipLint: shouldSkipLint },
     );
     logPipelineDetails(targetRepoPath, blocks, pendingWrites, validationErrors);
 
@@ -267,7 +280,7 @@ export async function runApplyPipeline(
       return;
     }
 
-    if (!force && validationErrors.length > 0) {
+    if (!force && !shouldSkipLint && validationErrors.length > 0) {
       handleValidationFailure(emit, validationErrors, blocks);
       return;
     }
